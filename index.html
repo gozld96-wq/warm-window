@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>따뜻한 창문</title>
-<meta name="claude:search" content="홀로 사는 어르신의 한파 위험을 점수로 보여주는 스마트시티 시연 화면입니다. 왼쪽은 시민용 스마트폰 앱, 오른쪽은 AI 분석 상황판이며 상황 버튼과 조절 막대로 결과가 바뀝니다. 가상 데이터를 쓰는 돌봄 대시보드 시제품입니다.">
+<meta name="claude:search" content="홀로 사는 어르신의 한파 위험을 점수로 보여주는 스마트시티 시연 화면입니다. 왼쪽은 시민용 스마트폰 앱, 오른쪽은 AI 분석 상황판이며 상황 버튼과 조절 막대로 점수, 경로 지도, 기온 그래프가 바뀝니다. 가상 데이터를 쓰는 돌봄 대시보드 시제품입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* 배치: 왼쪽 38% 스마트폰, 오른쪽 62% 상황판. 900px 미만은 위쪽 탭 전환 */
 :root{
@@ -53,7 +54,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minma
 .todo{list-style:none;display:flex;flex-direction:column;gap:8px}
 .todo li{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:17px;font-weight:600}
 .todo span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--night);color:#fff;display:grid;place-items:center;font-size:14px}
-.big{width:100%;border:0;border-radius:18px;padding:16px;font-size:19px;font-weight:800}
+.big{width:100%;border:0;border-radius:18px;padding:16px;font-size:19px;font-weight:800;flex:none}
 .help{background:var(--night);color:#fff}
 .sick{background:#fff;color:var(--bad);border:2px solid var(--bad)}
 .speak{background:#fff3e3;color:#8a4a0a}
@@ -62,8 +63,33 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minma
 .notice button{margin-top:10px;border:0;border-radius:10px;background:#fff;color:var(--ink);padding:8px 14px;font-weight:700}
 [hidden]{display:none!important}
 
+/* 현장 사진 확인 */
+.cam{border:1px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;flex:none}
+.cam .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cam button,.cam .pick{border:1px solid var(--line);background:#f7f9fc;border-radius:12px;padding:10px 6px;font-size:14px;font-weight:700;text-align:center;cursor:pointer;position:relative}
+.cam input{position:absolute;width:1px;height:1px;opacity:0}
+.cam .pick:focus-within{outline:3px solid var(--accent)}
+.cam p{font-size:12px;color:var(--sub)}
+#preview{width:100%;max-height:220px;object-fit:contain;background:#edf0f5;border-radius:14px}
+.kinds button[aria-pressed="true"]{background:var(--night);border-color:var(--night);color:#fff}
+.cam #check{background:var(--accent);border-color:var(--accent);color:#152238;font-size:17px;padding:13px}
+.cam #check:disabled{opacity:.55;cursor:default}
+.spin{display:inline-block;width:14px;height:14px;border:3px solid var(--line);border-top-color:var(--night);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#result{border-radius:14px;background:#fff4e2;padding:12px}
+#result b{display:block;font-size:16px;margin-bottom:4px}
+#result ol{padding-left:20px;font-size:14px;font-weight:600}
+#result p{margin-top:6px}
+
+/* 위급 경보: 화면 하단 버튼 + 붉은 테두리 (눈에 무리 없게 1초에 약 1.4번 깜빡임) */
+.alarmbar{flex:none;padding:8px 16px 12px;background:var(--card);border-top:1px solid var(--line)}
+#siren{background:var(--bad);color:#fff;padding:12px;font-size:17px}
+#siren[aria-pressed="true"]{background:#fff;color:var(--bad);box-shadow:inset 0 0 0 3px var(--bad)}
+.phone.alarm::after{content:"";position:absolute;inset:0;border:9px solid #ff2d20;border-radius:48px;pointer-events:none;z-index:20;animation:blink .7s steps(1,end) infinite}
+@keyframes blink{0%{opacity:1;box-shadow:0 0 30px 8px rgba(255,45,32,.7),inset 0 0 26px rgba(255,45,32,.6)}50%{opacity:.15}}
+
 /* 상황판 */
-#board{overflow-y:auto;padding:20px 24px 28px;container-type:inline-size}
+#board{overflow-y:auto;padding:20px 24px 28px;container-type:inline-size;min-width:0}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}
 .top h2{font-size:21px;letter-spacing:-.02em}
 .top p{font-size:13px;color:var(--sub)}
@@ -71,7 +97,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minma
 .scen button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
 .scen button::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot);margin-right:8px}
 .scen button[aria-pressed="true"]{background:var(--night);border-color:var(--night);color:#fff}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .card{background:var(--card);border-radius:18px;padding:18px;box-shadow:var(--shadow);min-width:0}
 .card h3{font-size:15px;margin-bottom:12px}
 .wide{grid-column:1/-1}
@@ -87,6 +113,30 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minma
 .scale span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}
 .scale span:first-child{transform:none}
 .scale span:last-child{transform:translateX(-100%)}
+.city{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.city li{background:#f7f9fc;border-radius:12px;padding:8px 10px;font-size:11px;color:var(--sub)}
+.city b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* 지도 */
+.routes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.routes button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700}
+.routes button[aria-pressed="true"]{background:var(--night);border-color:var(--night);color:#fff}
+#map{height:280px;width:100%;border-radius:14px;overflow:hidden;background:#e9edf2;position:relative;z-index:0;isolation:isolate;font-family:var(--font)}
+#map svg.fallback{width:100%;height:100%;display:block}
+.pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;border:2.5px solid var(--night);font-size:15px;box-shadow:0 3px 8px rgba(21,34,56,.25)}
+.leaflet-tooltip{font-family:var(--font);font-size:11px;font-weight:700}
+.mapnote{font-size:11px;color:var(--sub);margin-top:6px}
+.rsum{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}
+.rsum b{font-size:17px;font-variant-numeric:tabular-nums}
+.legs{list-style:none;margin-top:8px}
+.legs li{display:flex;gap:8px;font-size:12px;padding:5px 0;border-top:1px solid var(--line)}
+.legs span{flex:none;font-weight:800;color:#a85c0c;width:44px}
+
+#chart svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
+#chart text{font-family:var(--font);font-size:11px;fill:#5b6880}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
 .factor{margin-bottom:13px}
 .factor div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
 .factor em{font-style:normal;color:var(--sub);font-weight:500;font-size:12px}
@@ -106,6 +156,15 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 .steps b{display:block;font-size:14px}
 .foot{font-size:12px;color:var(--sub);margin-top:14px}
 
+/* 실시간 상태 띠와 배지 */
+.live{position:sticky;top:-20px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:var(--card);border:2px solid var(--tone);border-radius:14px;padding:9px 14px;margin-bottom:14px;box-shadow:var(--shadow);font-size:13px;font-variant-numeric:tabular-nums}
+.live strong{font-size:18px;color:var(--tone)}
+.live .delta{margin-left:auto;font-weight:700;color:var(--sub)}
+.badge{display:inline-block;background:var(--tone);color:#fff;border-radius:99px;padding:2px 12px;font-size:13px;font-weight:800;vertical-align:middle}
+.card.state{border-top:5px solid var(--tone)}
+.card h3 .badge{margin-left:6px;font-size:12px}
+#map .pin.home{border-color:var(--tone);background:var(--tone-bg);box-shadow:0 0 0 6px color-mix(in srgb,var(--tone) 30%,transparent)}
+
 @container (max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
 
 /* 낮은 화면(1366×768 발표장)에서도 도움 버튼까지 보이도록 촘촘하게 */
@@ -121,6 +180,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   .todo{gap:5px}
   .todo li{padding:6px 12px;font-size:15px}
   .big{padding:9px;font-size:16px}
+  #map{height:240px}
 }
 
 @media (max-width:899px){
@@ -132,10 +192,13 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   main{display:block;overflow-y:auto}
   #citizen{display:block;padding:0;background:var(--card);min-height:100%}
   .phone{width:100%;max-width:520px;margin:0 auto;height:auto;max-height:none;background:none;box-shadow:none;border-radius:0;padding:0}
-  .screen{border-radius:0;height:auto}
+  .screen{border-radius:0;height:auto;overflow:visible}
+  .alarmbar{position:sticky;bottom:0;z-index:10}
+  .phone.alarm::after{position:fixed;border-radius:0}
   .bar{display:none}
   .app{overflow:visible;padding:16px}
   #board{overflow:visible;padding:16px;display:none}
+  .live{top:0}
   main[data-tab="board"] #board{display:block}
   main[data-tab="board"] #citizen{display:none}
 }
@@ -171,16 +234,47 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
           </div>
           <div class="signal" aria-live="polite">
             <div class="lamp" aria-hidden="true"></div>
+            <span class="badge" id="pBadge"></span>
             <h2 id="pTitle"></h2>
             <p id="pMsg"></p>
             <small id="pScore"></small>
           </div>
           <button class="big speak" id="speak">🔊 소리로 읽어주기</button>
+          <div class="notice" id="speakBox" role="status" hidden></div>
           <h3>지금 할 일 3가지</h3>
           <ol class="todo" id="todo"></ol>
           <button class="big help" id="help">도와주세요</button>
           <button class="big sick" id="sick">몸이 이상해요</button>
           <div class="notice" id="helpBox" role="status" hidden>생활지원사에게 도움 요청을 보냈어요. (시연용이라 실제로 전송되지는 않아요)</div>
+
+          <div class="cam">
+            <h3>📷 현장 사진 확인</h3>
+            <div class="row">
+              <label class="pick">사진 찍기<input type="file" id="shoot" accept="image/*" capture="environment"></label>
+              <label class="pick">사진 고르기<input type="file" id="upload" accept="image/*"></label>
+            </div>
+            <p>카메라가 안 되면 예시 그림으로 체험하세요.</p>
+            <div class="row">
+              <button data-ex="boiler">예시 ① 꺼진 보일러</button>
+              <button data-ex="ice">예시 ② 얼어붙은 계단</button>
+            </div>
+            <img id="preview" alt="확인할 현장 사진 미리보기" hidden>
+            <div id="kindBox" hidden>
+              <p>무엇을 찍으셨나요?</p>
+              <div class="row kinds" id="kinds">
+                <button data-k="boiler">보일러·온도</button>
+                <button data-k="window">창문·문 틈</button>
+                <button data-k="ice">계단·빙판</button>
+                <button data-k="med">약·혈압계</button>
+              </div>
+            </div>
+            <button id="check" disabled>AI 현장 확인</button>
+            <div id="result" role="status" hidden></div>
+            <p>사진은 이 기기 밖으로 보내지 않습니다. 시연용이라 사진 내용을 자동으로 알아보지는 않습니다.</p>
+          </div>
+        </div>
+        <div class="alarmbar">
+          <button class="big" id="siren" aria-pressed="false">🚨 위급 경보음 울리기</button>
         </div>
       </div>
     </div>
@@ -190,7 +284,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
     <div class="top">
       <div>
         <h2>AI 도시 분석 상황판</h2>
-        <p>왜 이렇게 판단했는지 그대로 보여드립니다</p>
+        <p>서울 송파·풍납 일대 가상 사례 · 12월 23일 21:40 기준</p>
       </div>
       <div class="scen" id="scen">
         <button data-s="0" style="--dot:#27a875">평상시</button>
@@ -199,8 +293,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
       </div>
     </div>
 
+    <div class="live" id="live" aria-live="polite"></div>
+
     <div class="grid">
-      <article class="card wide">
+      <article class="card state">
         <h3>종합 위험 점수</h3>
         <div class="scoreline">
           <div class="num"><span id="num"></span><small> / 100</small></div>
@@ -210,6 +306,26 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
         <div class="scale" aria-hidden="true">
           <span style="left:0">0 괜찮아요</span><span style="left:40%">40 살펴보세요</span><span style="left:70%">70 도움 필요</span><span style="left:100%">100</span>
         </div>
+        <ul class="city" id="city"></ul>
+      </article>
+
+      <article class="card state">
+        <h3>우리 동네 경로·위치 지도 <span class="badge" id="mapBadge"></span></h3>
+        <div class="routes" id="routes"></div>
+        <div id="map" role="region" aria-label="경로 지도"></div>
+        <p class="mapnote" id="mapnote"></p>
+        <div class="rsum" id="rsum"></div>
+        <ul class="legs" id="legs"></ul>
+      </article>
+
+      <article class="card wide state">
+        <h3>오늘 밤 기온 흐름 (예상) <span class="badge" id="chartBadge"></span></h3>
+        <div class="legend">
+          <span><i style="background:#3a65b5"></i>바깥 기온</span>
+          <span><i style="background:var(--tone)"></i>어르신 방 온도 (상태 색)</span>
+          <span><i style="background:#c4302b"></i>권장 최저 실내 18도</span>
+        </div>
+        <div id="chart"></div>
       </article>
 
       <article class="card">
@@ -232,12 +348,13 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
       <article class="card wide">
         <h3>AI가 이어주는 도움</h3>
         <ol class="steps" id="steps"></ol>
-        <p class="foot">점수 비율은 간호·사회복지 전공 시선으로 정한 팀의 초기 기준이며 의학적으로 검증되지 않았습니다. 실내 18도 미만은 점수가 낮아도 ‘살펴보세요’ 이상으로 표시합니다.</p>
+        <p class="foot">점수 비율은 간호·사회복지 전공 시선으로 정한 팀의 초기 기준이며 의학적으로 검증되지 않았습니다. 실내 18도 미만은 점수가 낮아도 ‘살펴보세요’ 이상으로 표시합니다. 지도의 어르신 집·쉼터·경로·시간·기온은 시연용으로 지어낸 값이며 실제 길 안내에 쓸 수 없습니다.</p>
       </article>
     </div>
   </section>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const SCEN = [
@@ -248,21 +365,61 @@ const SCEN = [
 const BODY = [["평소와 같음",20],["혈압약 거름",50],["어지럼·두통",80]];
 const HEAT = [["잘 켬",0],["아껴 씀",40],["돈 걱정에 끔",80],["보일러 고장",100]];
 const LEVEL = {
-  ok:{color:"var(--ok)",bg:"var(--ok-bg)",title:"괜찮아요",msg:"오늘도 따뜻하게 지내세요.",
+  ok:{badge:"안심",hex:"#17825a",color:"var(--ok)",bg:"var(--ok-bg)",title:"괜찮아요",msg:"오늘도 따뜻하게 지내세요.",route:"walk",
       todo:["실내 18도 이상 유지하기","약 챙겨 드시기","따뜻한 물 마시기"],
       steps:[["상태 기록","오늘 상태를 저장해 둡니다"],["특보 확인","다음 날 날씨를 미리 살핍니다"],["안부 유지","정해진 시간에 인사를 건넵니다"]]},
-  warn:{color:"var(--warn)",bg:"var(--warn-bg)",title:"살펴보세요",msg:"방이 쌀쌀하지 않은지 확인해 주세요.",
+  warn:{badge:"주의",hex:"#c98a0c",color:"var(--warn)",bg:"var(--warn-bg)",title:"살펴보세요",msg:"방이 쌀쌀하지 않은지 확인해 주세요.",route:"shelter",
       todo:["난방 켜기","옷과 양말 더 입기","약 드셨는지 확인하기"],
       steps:[["약 복용 안내","목소리로 약 드실 시간을 알립니다"],["안부 전화","몸이 괜찮은지 여쭙니다"],["난방비 지원 확인","에너지바우처 대상인지 살핍니다"]]},
-  bad:{color:"var(--bad)",bg:"var(--bad-bg)",title:"도움이 필요해요",msg:"방이 춥고 몸이 힘들 수 있어요.",
+  bad:{badge:"위험",hex:"#c4302b",color:"var(--bad)",bg:"var(--bad-bg)",title:"도움이 필요해요",msg:"방이 춥고 몸이 힘들 수 있어요.",route:"visit",
       todo:["생활지원사와 통화하기","이불 덮고 몸 녹이기","어지러우면 혼자 나가지 않기"],
       steps:[["지원사에게 알림","생활지원사에게 바로 알립니다"],["증상 확인","어지럼과 두통을 다시 여쭙니다"],["연락망 가동","응답이 없으면 이웃, 119 순서로 연결합니다"]]},
-  emer:{color:"var(--bad)",bg:"var(--bad-bg)",title:"응급 상황",msg:"지금 바로 119에 전화하세요.",
+  emer:{badge:"위험 · 응급",hex:"#c4302b",color:"var(--bad)",bg:"var(--bad-bg)",title:"응급 상황",msg:"지금 바로 119에 전화하세요.",route:"hosp",
       todo:["119에 전화하기","문을 열어 두기","혼자 움직이지 않기"],
       steps:[["119 연결","점수와 상관없이 가장 먼저 안내합니다"],["지원사에게 알림","증상과 주소를 함께 전합니다"],["곁에서 안내","도착할 때까지 말로 안내합니다"]]}
 };
 
-let S = {...SCEN[2], emer:false, scen:2};
+/* 가상 도시 데이터: 병원·역·타워 위치는 대략값, 집·쉼터·경로는 지어낸 값 */
+const PLACES = {
+  home:   {at:[37.5318,127.1182], icon:"🏠", name:"김OO 어르신 댁 (가상)", info:"반지하 1층 · 기름보일러 · 엘리베이터 없음"},
+  amc:    {at:[37.5267,127.1079], icon:"🏥", name:"서울아산병원", info:"고혈압 정기 진료 (가상 일정: 월 1회)"},
+  tower:  {at:[37.5126,127.1025], icon:"🏙️", name:"롯데월드타워", info:"가족과 만나는 장소 (가상)"},
+  station:{at:[37.5207,127.1037], icon:"🚇", name:"잠실나루역", info:"중간에 쉬어 가는 곳"},
+  s1:     {at:[37.5336,127.1166], icon:"♨️", name:"풍납 새싹경로당 쉼터 (가상)", info:"22시까지 · 실내 23도 · 남은 자리 7"},
+  s2:     {at:[37.5291,127.1205], icon:"♨️", name:"바람드리 작은도서관 쉼터 (가상)", info:"21시 마감 · 지금은 문 닫음"},
+  s3:     {at:[37.5355,127.1215], icon:"♨️", name:"천호 온기쉼터 (가상)", info:"24시간 · 실내 22도 · 남은 자리 3"},
+  center: {at:[37.5348,127.1140], icon:"🤝", name:"돌봄센터 (가상)", info:"생활지원사 야간 당직 1명"}
+};
+const ROUTES = {
+  walk:{label:"병원 → 롯데타워", color:"#17825a", from:"amc", to:"tower", km:2.1, min:44, mode:"어르신 걸음", risk:"빙판 2곳",
+    path:[[37.5267,127.1079],[37.5252,127.1090],[37.5238,127.1081],[37.5222,127.1058],[37.5207,127.1037],[37.5184,127.1034],[37.5162,127.1032],[37.5141,127.1024],[37.5126,127.1025]],
+    spots:[[37.5238,127.1081,"성내천 다리: 바람 강함, 난간 잡기"],[37.5162,127.1032,"그늘진 보도: 살얼음"]],
+    legs:[["0분","아산병원 정문에서 성내천 방향"],["14분","성내천 다리 건너기 (바람 주의)"],["23분","잠실나루역에서 5분 쉬기"],["44분","롯데월드타워 도착"]]},
+  shelter:{label:"집 → 한파쉼터", color:"#96600a", from:"home", to:"s1", km:0.3, min:8, mode:"어르신 걸음", risk:"계단 6칸",
+    path:[[37.5318,127.1182],[37.5322,127.1176],[37.5329,127.1178],[37.5332,127.1170],[37.5336,127.1166]],
+    spots:[[37.5329,127.1178,"골목 계단 6칸: 손잡이 있음"]],
+    legs:[["0분","집 앞 골목에서 큰길로"],["4분","계단 6칸 천천히 오르기"],["8분","새싹경로당 쉼터 도착"]]},
+  visit:{label:"생활지원사 → 집", color:"#e8892b", from:"center", to:"home", km:0.6, min:9, mode:"걸어서 방문", risk:"눈길 1곳",
+    path:[[37.5348,127.1140],[37.5340,127.1150],[37.5338,127.1166],[37.5329,127.1178],[37.5318,127.1182]],
+    spots:[[37.5340,127.1150,"제설 전 눈길"]],
+    legs:[["0분","돌봄센터 당직자에게 알림"],["3분","눈길 구간 우회 확인"],["9분","어르신 댁 도착, 혈압과 난방 확인"]]},
+  hosp:{label:"집 → 병원 (119)", color:"#c4302b", from:"home", to:"amc", km:1.3, min:5, mode:"구급차 이동", risk:"좁은 골목",
+    path:[[37.5318,127.1182],[37.5309,127.1170],[37.5298,127.1148],[37.5288,127.1122],[37.5276,127.1097],[37.5267,127.1079]],
+    spots:[[37.5309,127.1170,"골목 입구 주차 차량: 들것 이동"]],
+    legs:[["0분","119 신고, 현관문 열어 두기"],["2분","골목 입구에서 구급대 맞이"],["5분","서울아산병원 응급실 도착"]]}
+};
+const RIVER = [[37.5600,127.1270],[37.5480,127.1130],[37.5385,127.1045],[37.5305,127.0985],[37.5240,127.0900],[37.5200,127.0750]];
+const STREAM = [[37.5295,127.1035],[37.5240,127.1081],[37.5225,127.1150],[37.5235,127.1250]];
+const ROADS = [
+  [[37.5386,127.1236],[37.5305,127.1185],[37.5225,127.1158],[37.5180,127.1105],[37.5133,127.1001]],
+  [[37.5370,127.1050],[37.5300,127.1120],[37.5225,127.1158],[37.5140,127.1215]],
+  [[37.5207,127.1037],[37.5133,127.1001],[37.5070,127.0990]]
+];
+const OUT_CALM = [-1,-2,-2,-3,-4,-4,-5,-6,-5];
+const OUT_ALERT = [-8,-9,-10,-11,-13,-13,-14,-15,-14];
+const TIMES = ["18시","19시","20시","21시","22시","23시","00시","03시","06시"];
+
+let S = {...SCEN[2], emer:false, scen:2, route:null};
 
 function tempPoints(t, alert){
   const base = t >= 18 ? 0 : t >= 15 ? 30 : t >= 12 ? 60 : 90;
@@ -284,26 +441,145 @@ function judge(s){
   return {f, score, level};
 }
 
-let spoken = "";
+/* ---------- 행동 안내: 점수에 크게 영향을 준 요소부터 골라 3가지를 만듦 ---------- */
+function actions(s, f, level){
+  if (level === "emer") return LEVEL.emer.todo;
+  const [cold, body, heat, contact] = f.map(x => x.p * x.w / 100);
+  const c = [];
+  if (s.temp < 18) c.push([cold, s.heat === 0 ? "옷과 양말 더 입기" : s.heat === 3 ? "이불 덮고 따뜻한 곳으로 가기" : "난방 켜고 옷 겹쳐 입기"]);
+  if (s.body === 1) c.push([body, "지금 혈압약 챙겨 드시기"]);
+  if (s.body === 2) c.push([body, "앉아서 쉬고 혼자 나가지 않기"]);
+  if (s.heat === 1) c.push([heat, "보일러를 끄지 말고 켜 두기"]);
+  if (s.heat === 2) c.push([heat, "난방비 지원 상담 받기"]);
+  if (s.heat === 3) c.push([heat, "보일러 수리 도움 요청하기"]);
+  if (s.hours > 6) c.push([contact, "가족이나 이웃에게 안부 전하기"]);
+  const list = c.sort((a,b) => b[0] - a[0]).map(x => x[1]);
+  if (level === "bad") list.unshift("생활지원사와 통화하기");
+  return [...new Set([...list, ...LEVEL[level].todo])].slice(0,3);
+}
+
+/* ---------- 지도 ---------- */
+let map = null, routeLayer = null, riskLayer = null, shown = null, shownLevel = null;
+
+function initMap(){
+  if (!window.L) return;
+  /* 휴대폰에서는 한 손가락으로 지도 위를 밀어도 화면이 내려가도록 지도 끌기를 끔 (두 손가락 확대는 가능) */
+  map = L.map("map", {scrollWheelZoom:false, zoomSnap:.25, dragging:!L.Browser.mobile}).setView([37.525,127.11], 14);
+  /* 지도 그림을 못 받아도 빈 칸이 되지 않도록, 아래층에 약도를 먼저 그림 */
+  map.createPane("sketch").style.zIndex = 150;
+  const sk = {pane:"sketch", interactive:false};
+  L.polyline(RIVER, {...sk, color:"#b7d3f2", weight:30}).addTo(map);
+  L.polyline(STREAM, {...sk, color:"#c9def5", weight:8}).addTo(map);
+  ROADS.forEach(r => L.polyline(r, {...sk, color:"#fff", weight:9}).addTo(map));
+
+  const web = location.protocol === "http:" || location.protocol === "https:";
+  if (web){
+    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+    tiles.once("tileload", () => $("mapnote").textContent = "점선·아이콘을 누르면 설명이 나옵니다.");
+    tiles.addTo(map);
+  }
+  $("mapnote").textContent = "지금은 간단 약도로 보여드립니다. 점선·아이콘을 누르면 설명이 나옵니다.";
+
+  riskLayer = L.circle(PLACES.home.at, {radius:60, weight:2, fillOpacity:.2, interactive:false}).addTo(map);
+  for (const [id,p] of Object.entries(PLACES)){
+    L.marker(p.at, {icon:L.divIcon({className:"", html:`<div class="pin ${id === "home" ? "home" : ""}">${p.icon}</div>`,iconSize:[30,30], iconAnchor:[15,15]}), title:p.name, alt:p.name})
+      .bindPopup(`<b>${p.name}</b><br>${p.info}`).addTo(map);
+  }
+  routeLayer = L.layerGroup().addTo(map);
+
+  /* 탭이 숨겨져 있다가 열려도 크기를 다시 맞춤 */
+  new ResizeObserver(() => { if ($("map").clientWidth){ map.invalidateSize(); fitRoute(); } }).observe($("map"));
+}
+
+function fitRoute(){
+  if (map && shown) map.fitBounds(L.latLngBounds(ROUTES[shown].path), {paddingTopLeft:[60,34], paddingBottomRight:[34,34], maxZoom:17, animate:false});
+}
+
+/* 지도 도구를 못 불러온 경우(인터넷 끊김)의 그림 약도 */
+function drawFallback(key, hex){
+  const r = {...ROUTES[key], color:hex};
+  const lats = r.path.map(p => p[0]), lngs = r.path.map(p => p[1]);
+  const cLat = (Math.min(...lats) + Math.max(...lats)) / 2, cLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const span = Math.max(Math.max(...lats) - Math.min(...lats), (Math.max(...lngs) - Math.min(...lngs)) * .8, .002);
+  const k = 190 / span;
+  const xy = p => [(200 + (p[1] - cLng) * k * .8).toFixed(1), (130 - (p[0] - cLat) * k).toFixed(1)];
+  const line = (pts, color, w, extra="") => `<polyline points="${pts.map(p => xy(p).join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+  const pins = [r.from, r.to].map(id => { const p = PLACES[id], [x,y] = xy(p.at);
+    return `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${id === "home" ? hex : "#152238"}" stroke-width="${id === "home" ? 5 : 2}"/><text x="${x}" y="${+y+5}" text-anchor="middle" font-size="13">${p.icon}</text>`; }).join("");
+  $("map").innerHTML = `<svg class="fallback" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet">${line(RIVER,"#b7d3f2",22)}${line(STREAM,"#c9def5",7)}${ROADS.map(x => line(x,"#fff",8)).join("")}${line(r.path,r.color,5,'stroke-dasharray="9 8"')}${pins}</svg>`;
+  $("mapnote").textContent = "인터넷 지도를 불러오지 못해 그림 약도로 보여드립니다.";
+}
+
+/* 경로선과 어르신 댁 위험 원은 상태 색을 따르고, 원 크기는 점수에 비례 */
+function showRoute(key, level, score){
+  const hex = LEVEL[level].hex;
+  if (riskLayer) riskLayer.setStyle({color:hex, fillColor:hex}).setRadius(30 + score);
+  if (key === shown && level === shownLevel) return;
+  const moved = key !== shown;
+  shown = key; shownLevel = level;
+  const r = ROUTES[key];
+  if (map){
+    map.closePopup();
+    routeLayer.clearLayers();
+    L.polyline(r.path, {color:"#fff", weight:9}).addTo(routeLayer);
+    L.polyline(r.path, {color:hex, weight:5, dashArray:"9 8"}).bindPopup(`<b>${r.label}</b><br>${r.km}km · 약 ${r.min}분`).addTo(routeLayer);
+    r.spots.forEach(([a,b,t]) => L.circleMarker([a,b], {radius:8, color:"#fff", weight:2, fillColor:"#c4302b", fillOpacity:1}).bindTooltip("주의").bindPopup(t).addTo(routeLayer));
+    if (moved) fitRoute();
+  } else drawFallback(key, hex);
+  $("rsum").innerHTML = `<span><b>${r.km}</b> km</span><span>약 <b>${r.min}</b>분 · ${r.mode}</span><span>⚠️ ${r.risk}</span>`;
+  $("legs").innerHTML = r.legs.map(([t,d]) => `<li><span>${t}</span>${d}</li>`).join("");
+}
+
+/* ---------- 그래프 ---------- */
+function drawChart(){
+  const out = S.alert ? OUT_ALERT : OUT_CALM;
+  const drift = [[1,1,0,0,0,0,0,0,0],[2,1,1,0,0,-1,-1,-2,-2],[3,2,1,0,-1,-1,-2,-3,-4],[3,2,1,0,-1,-2,-3,-4,-5]][S.heat];
+  const room = drift.map(d => S.temp + d);
+  const x = i => 34 + i * 38, y = v => 16 + (26 - v) * 3.6;
+  const line = (a, c) => `<polyline points="${a.map((v,i) => x(i) + "," + y(v)).join(" ")}" fill="none" style="stroke:${c}"stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  $("chart").innerHTML = `<svg viewBox="0 0 360 198" role="img" aria-label="바깥 기온과 방 온도 예상 그래프. 21시 바깥 ${out[3]}도, 방 ${room[3]}도">
+    ${[20,10,0,-10].map(v => `<line x1="30" x2="344" y1="${y(v)}" y2="${y(v)}" stroke="#e1e6ee"/><text x="24" y="${y(v)+4}" text-anchor="end">${v}°</text>`).join("")}
+    <line x1="30" x2="344" y1="${y(18)}" y2="${y(18)}" stroke="#c4302b" stroke-dasharray="5 4"/>
+    ${line(out,"#3a65b5")}${line(room,"var(--tone)")}
+    <circle cx="${x(3)}" cy="${y(room[3])}" r="5" style="fill:var(--tone)"stroke="#fff" stroke-width="2"/>
+    <text x="${x(3)}" y="${y(room[3])-8}" text-anchor="middle" style="font-weight:800;fill:#152238">지금 ${room[3]}°</text>
+    ${TIMES.map((t,i) => `<text x="${x(i)}" y="192" text-anchor="middle">${t}</text>`).join("")}
+  </svg>`;
+}
+
+/* ---------- 화면 갱신 ---------- */
+let spoken = "", prevScore = null, speakTimer = null;
 function render(){
   if (window.speechSynthesis) speechSynthesis.cancel();
-  const {f, score, level} = judge(S), L = LEVEL[level];
-  document.querySelector("main").style.setProperty("--tone", L.color);
-  document.querySelector("main").style.setProperty("--tone-bg", L.bg);
+  clearTimeout(speakTimer);
+  $("speakBox").hidden = true;
+  const {f, score, level} = judge(S), L_ = LEVEL[level];
+  document.querySelector("main").style.setProperty("--tone", L_.color);
+  document.querySelector("main").style.setProperty("--tone-bg", L_.bg);
 
-  $("pTitle").textContent = L.title;
-  $("pMsg").textContent = L.msg;
+  $("pTitle").textContent = L_.title;
+  $("pMsg").textContent = L_.msg;
   $("pScore").textContent = "위험 점수 " + score + "점 · 실내 " + S.temp + "도";
-  $("todo").innerHTML = L.todo.map((t,i) => `<li><span>${i+1}</span>${t}</li>`).join("");
+  const todo = actions(S, f, level);
+  for (const id of ["pBadge","mapBadge","chartBadge"]) $(id).textContent = L_.badge;
+  const diff = prevScore === null ? 0 : score - prevScore;
+  prevScore = score;
+  $("live").innerHTML = `<span class="badge">${L_.badge}</span><strong>${score}점</strong>${f.map(x => `<span>${x.name} ${x.p}</span>`).join("")}<span class="delta">${diff ? "방금 " + (diff > 0 ? "▲ " : "▼ ") + Math.abs(diff) + "점" : "실시간 계산 중"}</span>`;
+  $("todo").innerHTML = todo.map((t,i) => `<li><span>${i+1}</span>${t}</li>`).join("");
   $("emerBox").hidden = !S.emer;
-  spoken = `어르신, ${L.title}. ${L.msg} 지금 할 일은, ${L.todo.join(", ")}, 입니다.`;
+  spoken = `어르신, ${L_.title}. ${L_.msg} 지금 할 일은, ${todo.join(", ")}, 입니다.`;
 
   $("num").textContent = score;
-  $("pill").textContent = L.title;
+  $("pill").textContent = L_.title;
   const top = f.map(x => ({...x, v:x.p * x.w / 100})).sort((a,b) => b.v - a.v).slice(0,2);
   $("why").textContent = S.emer
     ? "응급 증상이 눌렸습니다. 점수와 상관없이 119 안내가 가장 먼저입니다."
     : `실내 ${S.temp}도, ${BODY[S.body][0]}, 난방 ${HEAT[S.heat][0]}, 연락 ${S.hours}시간 전입니다. 점수에 가장 크게 영향을 준 것은 ${top[0].name}, ${top[1].name} 순서입니다.`;
+
+  const city = [["바깥 기온", (S.alert ? "-11" : "-3") + "도"], ["한파특보", S.alert ? "발효 중" : "없음"],
+                ["동네 빙판 주의", (S.alert ? 5 : 2) + "곳"], ["지금 여는 가까운 쉼터", "2곳"]];
+  $("city").innerHTML = city.map(([a,b]) => `<li>${a}<b>${b}</b></li>`).join("");
 
   $("stack").innerHTML = f.map(x => `<i style="width:${x.p*x.w/100}%;background:${x.c}"></i>`).join("");
   $("factors").innerHTML = f.map(x => `
@@ -312,7 +588,12 @@ function render(){
       <div class="track"><i style="width:${x.p}%;background:${x.c}"></i></div>
       <small><span>위험도 ${x.p}점</span><span>총점에 +${+(x.p*x.w/100).toFixed(1)}</span></small>
     </div>`).join("");
-  $("steps").innerHTML = L.steps.map(([a,b]) => `<li><b>${a}</b>${b}</li>`).join("");
+  $("steps").innerHTML = L_.steps.map(([a,b]) => `<li><b>${a}</b>${b}</li>`).join("");
+
+  const key = S.route || L_.route;
+  showRoute(key, level, score);
+  document.querySelectorAll("#routes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === key));
+  drawChart();
 
   for (const k of ["temp","body","heat","hours"]) $(k).value = S[k];
   $("oTemp").textContent = S.temp + "도";
@@ -326,11 +607,16 @@ function render(){
 }
 
 function change(patch){
-  S = {...S, scen:null, ...patch};
+  S = {...S, scen:null, route:null, ...patch};
   $("helpBox").hidden = true;
   render();
 }
 
+$("routes").innerHTML = Object.entries(ROUTES).map(([k,r]) => `<button data-r="${k}">${r.label}</button>`).join("");
+$("routes").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b){ S = {...S, route:b.dataset.r}; render(); }
+});
 for (const k of ["temp","body","heat","hours"]) $(k).addEventListener("input", e => change({[k]:+e.target.value}));
 $("scen").addEventListener("click", e => {
   const b = e.target.closest("button");
@@ -341,11 +627,21 @@ $("emer").onclick = () => change({emer:!S.emer});
 $("sick").onclick = () => { change({emer:true}); $("emerBox").scrollIntoView({block:"nearest"}); };
 $("emerOff").onclick = () => change({emer:false});
 $("help").onclick = () => { $("helpBox").hidden = false; $("helpBox").scrollIntoView({block:"nearest"}); };
+/* 소리가 안 나는 휴대폰·앱에서는 읽을 문장을 크게 보여줌 */
+function showSpokenText(){
+  $("speakBox").textContent = "소리가 나오지 않으면 여기를 읽어 주세요. 크롬이나 사파리로 열면 들릴 수 있어요. “" + spoken + "”";
+  $("speakBox").hidden = false;
+}
 $("speak").onclick = () => {
-  if (!window.speechSynthesis){ $("speak").textContent = "이 브라우저는 읽어주기를 지원하지 않아요"; return; }
+  clearTimeout(speakTimer);
+  $("speakBox").hidden = true;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance){ showSpokenText(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(spoken);
   u.lang = "ko-KR"; u.rate = .9;
+  u.onstart = () => clearTimeout(speakTimer);
+  u.onerror = e => { if (e.error !== "canceled" && e.error !== "interrupted"){ clearTimeout(speakTimer); showSpokenText(); } };
+  speakTimer = setTimeout(showSpokenText, 2500);
   speechSynthesis.speak(u);
 };
 for (const t of ["citizen","board"]) $("tab-" + t).onclick = () => {
@@ -354,8 +650,100 @@ for (const t of ["citizen","board"]) $("tab-" + t).onclick = () => {
   for (const o of ["citizen","board"]) $("tab-" + o).setAttribute("aria-selected", o === t);
 };
 
+/* ---------- 현장 사진 확인 (사진 종류를 고르면 정해진 규칙으로 안내) ---------- */
+const FINDINGS = {
+  boiler:{title:"난방이 꺼져 있을 수 있어요", todo:["보일러 전원과 '외출' 설정 확인하기","가스 냄새가 나면 켜지 말고 창문 열고 119","난방비가 걱정되면 생활지원사에게 말하기"]},
+  window:{title:"찬바람이 새는 틈이 있을 수 있어요", todo:["커튼이나 담요로 틈 가리기","문풍지 붙이기 도움 요청하기","틈 가까이에서 주무시지 않기"]},
+  ice:{title:"미끄러질 위험이 있어요", todo:["지금은 밖에 나가지 않기","꼭 나가야 하면 손잡이를 잡고 천천히","주민센터에 제설 요청하기"]},
+  med:{title:"약과 혈압을 확인할 시간이에요", todo:["오늘 혈압약을 드셨는지 확인하기","5분 앉아 쉰 뒤 혈압 재기","약을 두 번 드시지 않게 봉투 확인하기"]}
+};
+/* 예시는 실제 사진이 아닌 직접 그린 그림 */
+const svg = body => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240" font-family="sans-serif" text-anchor="middle">${body}<text x="320" y="228" font-size="13" fill="#152238">예시 그림</text></svg>`);
+const EXAMPLES = {
+  boiler: svg(`<rect width="360" height="240" fill="#d9cfc0"/><rect x="90" y="40" width="180" height="160" rx="18" fill="#fff" stroke="#8b8478" stroke-width="3"/><rect x="112" y="60" width="136" height="70" rx="8" fill="#26352f"/><text x="180" y="110" font-size="42" fill="#bfe8d2">10°C</text><text x="180" y="155" font-size="17" fill="#c4302b" font-weight="bold">난방 꺼짐</text><circle cx="145" cy="177" r="11" fill="#cfc8bc"/><circle cx="180" cy="177" r="11" fill="#cfc8bc"/><circle cx="215" cy="177" r="11" fill="#cfc8bc"/>`),
+  ice: svg(`<rect width="360" height="240" fill="#2c3b58"/><path d="M40 240V190H110V150H180V110H250V70H340V240Z" fill="#9aa6b8"/><path d="M40 190H110M110 150H180M180 110H250M250 70H340" stroke="#e8f6ff" stroke-width="10"/><path d="M60 140L300 25" stroke="#e8892b" stroke-width="6"/><circle cx="70" cy="45" r="18" fill="#fff4cc"/><g fill="#fff"><circle cx="130" cy="50" r="3"/><circle cx="200" cy="35" r="3"/><circle cx="160" cy="85" r="3"/><circle cx="320" cy="50" r="3"/><circle cx="60" cy="110" r="3"/></g>`)
+};
+let kind = null, timer = null, photoUrl = null;
+
+function resetResult(){
+  clearTimeout(timer);
+  $("result").hidden = true;
+  $("check").disabled = !kind || $("preview").hidden;
+}
+function setKind(k){
+  kind = k;
+  document.querySelectorAll("#kinds button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+  resetResult();
+}
+function showPhoto(src, k){
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = src.startsWith("blob:") ? src : null;
+  $("preview").src = src;
+  $("preview").hidden = false;
+  $("kindBox").hidden = !!k;   /* 예시 그림은 종류가 정해져 있음 */
+  setKind(k);
+  $("preview").scrollIntoView({block:"nearest"});
+}
+for (const id of ["shoot","upload"]) $(id).addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (file) showPhoto(URL.createObjectURL(file), null);
+  e.target.value = "";
+});
+$("preview").onerror = () => {
+  $("preview").hidden = true; $("kindBox").hidden = true; setKind(null);
+  $("result").hidden = false;
+  $("result").textContent = "이 사진은 열 수 없어요. JPG나 PNG 사진을 골라 주세요.";
+};
+document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => showPhoto(EXAMPLES[b.dataset.ex], b.dataset.ex));
+$("kinds").onclick = e => { const b = e.target.closest("button"); if (b) setKind(b.dataset.k); };
+$("check").onclick = () => {
+  const found = FINDINGS[kind];
+  $("check").disabled = true;
+  $("result").hidden = false;
+  $("result").innerHTML = `<span class="spin"></span>현장을 확인하고 있어요…`;
+  $("result").scrollIntoView({block:"nearest"});
+  timer = setTimeout(() => {
+    $("result").innerHTML = `<b>⚠️ ${found.title}</b><ol>${found.todo.map(t => `<li>${t}</li>`).join("")}</ol><p>시연용 안내입니다. 몸이 이상하면 바로 119에 전화하세요.</p>`;
+    $("check").disabled = false;
+    $("result").scrollIntoView({block:"nearest"});
+  }, 1000);
+};
+
+/* ---------- 위급 경보음: 음원 파일 없이 브라우저가 직접 만드는 소리 ---------- */
+let audio = null, siren = null;
+
+function setAlarm(on){
+  document.querySelector(".phone").classList.toggle("alarm", on);
+  $("siren").setAttribute("aria-pressed", on);
+  $("siren").textContent = on ? "■ 경보음 멈추기" : "🚨 위급 경보음 울리기";
+}
+function stopSiren(){
+  if (siren){ siren.forEach(n => { n.stop?.(); n.disconnect(); }); siren = null; }
+  setAlarm(false);
+}
+function startSiren(){
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  setAlarm(true);
+  if (!Ctx){ $("siren").textContent = "■ 멈추기 (이 브라우저는 소리 미지원)"; return; }
+  audio = audio || new Ctx();
+  audio.resume();
+  /* 높은 음과 낮은 음을 빠르게 번갈아 내는 경보음 */
+  const tone = audio.createOscillator(), swap = audio.createOscillator(), depth = audio.createGain(), volume = audio.createGain();
+  tone.type = "square"; tone.frequency.value = 960;
+  swap.type = "square"; swap.frequency.value = 2.8; depth.gain.value = 260;
+  volume.gain.value = .25;
+  swap.connect(depth); depth.connect(tone.frequency);
+  tone.connect(volume); volume.connect(audio.destination);
+  tone.start(); swap.start();
+  siren = [tone, swap, depth, volume];
+}
+$("siren").onclick = () => $("siren").getAttribute("aria-pressed") === "true" ? stopSiren() : startSiren();
+/* 버튼이 안 보이는 화면으로 넘어가면 소리를 끔 */
+$("tab-board").addEventListener("click", stopSiren);
+addEventListener("pagehide", stopSiren);
+
 window.claude?.hot?.snapshot(() => S);
-const start = d => { if (d && d.temp !== undefined) S = d; render(); };
+const start = d => { if (d && d.temp !== undefined) S = d; initMap(); render(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 </script>
 </body>
