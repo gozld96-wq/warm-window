@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>따뜻한 창문</title>
+<meta name="claude:search" content="홀로 사는 어르신의 한파 위험을 점수로 보여주는 스마트시티 시연 화면입니다. 왼쪽은 시민용 스마트폰 앱, 오른쪽은 AI 분석 상황판이며 상황 버튼과 조절 막대로 결과가 바뀝니다. 가상 데이터를 쓰는 돌봄 대시보드 시제품입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 배치: 왼쪽 38% 스마트폰, 오른쪽 62% 상황판. 900px 미만은 위쪽 탭 전환 */
+:root{
+  color-scheme:light;
+  --bg:#eef1f6; --card:#ffffff; --ink:#152238; --sub:#5b6880; --line:#e1e6ee;
+  --accent:#e8892b; --night:#152238;
+  --ok:#17825a; --ok-bg:#e3f5ec;
+  --warn:#96600a; --warn-bg:#fff1cc;
+  --bad:#c4302b; --bad-bg:#fde5e3;
+  --shadow:0 1px 2px rgba(21,34,56,.05),0 8px 24px rgba(21,34,56,.07);
+  --font:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;word-break:keep-all;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;background:var(--night);color:#fff;flex:none}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px;flex:none}
+.logo i{background:#fff6e6;border-radius:2px}
+header h1{font-size:19px;letter-spacing:-.02em}
+header p{font-size:13px;color:#b9c4da}
+.demo{margin-left:auto;font-size:12px;border:1px solid #46577a;border-radius:99px;padding:4px 12px;color:#d5ddec;white-space:nowrap}
+
+.tabs{display:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr)}
+
+/* 시민 앱 */
+#citizen{display:flex;justify-content:center;align-items:center;padding:18px;min-height:0;background:linear-gradient(180deg,#e4e9f2,#eef1f6)}
+.phone{width:min(100%,390px);height:100%;max-height:820px;background:#0c1322;border-radius:48px;padding:11px;box-shadow:0 30px 60px rgba(12,19,34,.28),inset 0 0 0 2px #2b364d;position:relative}
+.screen{height:100%;background:var(--card);border-radius:38px;overflow:hidden;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 24px 6px;font-size:12px;font-weight:700;flex:none}
+.island{width:92px;height:24px;background:#0c1322;border-radius:99px}
+.app{flex:1;overflow-y:auto;padding:8px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.hello{font-size:14px;color:var(--sub)}
+.hello b{display:block;font-size:20px;color:var(--ink)}
+.signal{border-radius:24px;padding:18px;text-align:center;background:var(--tone-bg);border:2px solid var(--tone)}
+.lamp{width:52px;height:52px;border-radius:50%;background:var(--tone);margin:0 auto 8px;box-shadow:0 0 0 9px color-mix(in srgb,var(--tone) 18%,transparent)}
+.signal h2{font-size:27px;color:var(--tone);letter-spacing:-.03em}
+.signal p{font-size:17px;font-weight:600;margin-top:4px;text-wrap:balance}
+.signal small{display:inline-block;margin-top:10px;font-size:13px;background:#fff;border-radius:99px;padding:3px 12px;font-variant-numeric:tabular-nums}
+.app h3{font-size:16px}
+.todo{list-style:none;display:flex;flex-direction:column;gap:8px}
+.todo li{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:17px;font-weight:600}
+.todo span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--night);color:#fff;display:grid;place-items:center;font-size:14px}
+.big{width:100%;border:0;border-radius:18px;padding:16px;font-size:19px;font-weight:800}
+.help{background:var(--night);color:#fff}
+.sick{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+.speak{background:#fff3e3;color:#8a4a0a}
+.notice{border-radius:16px;padding:14px;background:#eef2fa;font-size:15px;font-weight:600}
+.notice.bad{background:var(--bad);color:#fff}
+.notice button{margin-top:10px;border:0;border-radius:10px;background:#fff;color:var(--ink);padding:8px 14px;font-weight:700}
+[hidden]{display:none!important}
+
+/* 상황판 */
+#board{overflow-y:auto;padding:20px 24px 28px;container-type:inline-size}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.top h2{font-size:21px;letter-spacing:-.02em}
+.top p{font-size:13px;color:var(--sub)}
+.scen{display:flex;gap:8px;flex-wrap:wrap}
+.scen button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+.scen button::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dot);margin-right:8px}
+.scen button[aria-pressed="true"]{background:var(--night);border-color:var(--night);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:var(--shadow);min-width:0}
+.card h3{font-size:15px;margin-bottom:12px}
+.wide{grid-column:1/-1}
+.scoreline{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.num{font-size:60px;font-weight:800;line-height:1;color:var(--tone);font-variant-numeric:tabular-nums}
+.num small{font-size:18px;color:var(--sub);font-weight:600}
+.why{flex:1;min-width:220px}
+.pill{display:inline-block;background:var(--tone-bg);color:var(--tone);font-weight:800;font-size:13px;border-radius:99px;padding:4px 12px;margin-bottom:6px}
+.why p{font-size:15px}
+.stack{display:flex;height:18px;border-radius:99px;background:#edf0f5;overflow:hidden;margin-top:14px}
+.stack i{display:block;transition:width .25s}
+.scale{position:relative;height:20px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+.scale span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}
+.scale span:first-child{transform:none}
+.scale span:last-child{transform:translateX(-100%)}
+.factor{margin-bottom:13px}
+.factor div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.factor em{font-style:normal;color:var(--sub);font-weight:500;font-size:12px}
+.track{height:9px;border-radius:99px;background:#edf0f5;margin:5px 0 3px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:99px;transition:width .25s}
+.factor small{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.ctrl{margin-bottom:11px}
+.ctrl label{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.ctrl output{color:#a85c0c;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.toggles{display:flex;gap:8px;flex-wrap:wrap}
+.toggles button{flex:1;min-width:130px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px;font-size:13px;font-weight:700}
+#alert[aria-pressed="true"]{background:#e5edfb;border-color:#3a65b5;color:#24498c}
+#emer[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.steps li{border-top:3px solid var(--tone);background:#f7f9fc;border-radius:0 0 12px 12px;padding:10px 12px;font-size:13px}
+.steps b{display:block;font-size:14px}
+.foot{font-size:12px;color:var(--sub);margin-top:14px}
+
+@container (max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* 낮은 화면(1366×768 발표장)에서도 도움 버튼까지 보이도록 촘촘하게 */
+@media (min-width:900px) and (max-height:860px){
+  #citizen{padding:10px}
+  .app{gap:7px;padding-bottom:10px}
+  .hello{display:none}
+  .lamp{display:none}
+  .signal{padding:10px}
+  .signal h2{font-size:24px}
+  .signal p{font-size:15px}
+  .signal small{margin-top:5px}
+  .todo{gap:5px}
+  .todo li{padding:6px 12px;font-size:15px}
+  .big{padding:9px;font-size:16px}
+}
+
+@media (max-width:899px){
+  header{padding:10px 16px}
+  header p{display:none}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);flex:none}
+  .tabs button{border:0;border-radius:12px;padding:11px;font-weight:800;background:#edf0f5;color:var(--sub)}
+  .tabs button[aria-selected="true"]{background:var(--night);color:#fff}
+  main{display:block;overflow-y:auto}
+  #citizen{display:block;padding:0;background:var(--card);min-height:100%}
+  .phone{width:100%;max-width:520px;margin:0 auto;height:auto;max-height:none;background:none;box-shadow:none;border-radius:0;padding:0}
+  .screen{border-radius:0;height:auto}
+  .bar{display:none}
+  .app{overflow:visible;padding:16px}
+  #board{overflow:visible;padding:16px;display:none}
+  main[data-tab="board"] #board{display:block}
+  main[data-tab="board"] #citizen{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div>
+    <h1>따뜻한 창문</h1>
+    <p>온도계 너머의 사정까지 살펴, 홀로 사는 어르신의 겨울밤을 지킵니다</p>
+  </div>
+  <span class="demo">시연용 · 가상 데이터</span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button id="tab-citizen" role="tab" aria-selected="true">시민 앱</button>
+  <button id="tab-board" role="tab" aria-selected="false">AI 분석판</button>
+</nav>
+
+<main data-tab="citizen">
+  <section id="citizen" aria-label="시민 앱 화면">
+    <div class="phone">
+      <div class="screen">
+        <div class="bar"><span>9:40</span><span class="island"></span><span>12/23</span></div>
+        <div class="app">
+          <div class="hello">오늘 밤도 함께할게요<b>김OO 어르신</b></div>
+          <div class="notice bad" id="emerBox" role="alert" hidden>
+            지금 바로 119에 전화하세요.<br>문을 열어 두고 혼자 움직이지 마세요.<br>
+            (시연용이라 실제 전화는 걸리지 않아요)
+            <br><button id="emerOff">괜찮아요, 닫기</button>
+          </div>
+          <div class="signal" aria-live="polite">
+            <div class="lamp" aria-hidden="true"></div>
+            <h2 id="pTitle"></h2>
+            <p id="pMsg"></p>
+            <small id="pScore"></small>
+          </div>
+          <button class="big speak" id="speak">🔊 소리로 읽어주기</button>
+          <h3>지금 할 일 3가지</h3>
+          <ol class="todo" id="todo"></ol>
+          <button class="big help" id="help">도와주세요</button>
+          <button class="big sick" id="sick">몸이 이상해요</button>
+          <div class="notice" id="helpBox" role="status" hidden>생활지원사에게 도움 요청을 보냈어요. (시연용이라 실제로 전송되지는 않아요)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="board" aria-label="AI 도시 분석 상황판">
+    <div class="top">
+      <div>
+        <h2>AI 도시 분석 상황판</h2>
+        <p>왜 이렇게 판단했는지 그대로 보여드립니다</p>
+      </div>
+      <div class="scen" id="scen">
+        <button data-s="0" style="--dot:#27a875">평상시</button>
+        <button data-s="1" style="--dot:#e7a51d">주의 필요</button>
+        <button data-s="2" style="--dot:#e0463f">긴급 상황</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <article class="card wide">
+        <h3>종합 위험 점수</h3>
+        <div class="scoreline">
+          <div class="num"><span id="num"></span><small> / 100</small></div>
+          <div class="why"><span class="pill" id="pill"></span><p id="why"></p></div>
+        </div>
+        <div class="stack" id="stack" aria-hidden="true"></div>
+        <div class="scale" aria-hidden="true">
+          <span style="left:0">0 괜찮아요</span><span style="left:40%">40 살펴보세요</span><span style="left:70%">70 도움 필요</span><span style="left:100%">100</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>전공 점수표</h3>
+        <div id="factors"></div>
+      </article>
+
+      <article class="card">
+        <h3>현장 상황 조절</h3>
+        <div class="ctrl"><label for="temp">🌡️ 실내 온도 <output id="oTemp"></output></label><input type="range" id="temp" min="8" max="22" step="1"></div>
+        <div class="ctrl"><label for="body">💓 몸 상태 <output id="oBody"></output></label><input type="range" id="body" min="0" max="2" step="1"></div>
+        <div class="ctrl"><label for="heat">💰 난방 형편 <output id="oHeat"></output></label><input type="range" id="heat" min="0" max="3" step="1"></div>
+        <div class="ctrl"><label for="hours">📞 마지막 연락 <output id="oHours"></output></label><input type="range" id="hours" min="0" max="30" step="1"></div>
+        <div class="toggles">
+          <button id="alert" aria-pressed="false"></button>
+          <button id="emer" aria-pressed="false">응급 증상 (가슴 통증·마비)</button>
+        </div>
+      </article>
+
+      <article class="card wide">
+        <h3>AI가 이어주는 도움</h3>
+        <ol class="steps" id="steps"></ol>
+        <p class="foot">점수 비율은 간호·사회복지 전공 시선으로 정한 팀의 초기 기준이며 의학적으로 검증되지 않았습니다. 실내 18도 미만은 점수가 낮아도 ‘살펴보세요’ 이상으로 표시합니다.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const SCEN = [
+  {temp:19, body:0, heat:0, hours:3,  alert:false},
+  {temp:14, body:1, heat:1, hours:8,  alert:false},
+  {temp:10, body:2, heat:2, hours:14, alert:true}
+];
+const BODY = [["평소와 같음",20],["혈압약 거름",50],["어지럼·두통",80]];
+const HEAT = [["잘 켬",0],["아껴 씀",40],["돈 걱정에 끔",80],["보일러 고장",100]];
+const LEVEL = {
+  ok:{color:"var(--ok)",bg:"var(--ok-bg)",title:"괜찮아요",msg:"오늘도 따뜻하게 지내세요.",
+      todo:["실내 18도 이상 유지하기","약 챙겨 드시기","따뜻한 물 마시기"],
+      steps:[["상태 기록","오늘 상태를 저장해 둡니다"],["특보 확인","다음 날 날씨를 미리 살핍니다"],["안부 유지","정해진 시간에 인사를 건넵니다"]]},
+  warn:{color:"var(--warn)",bg:"var(--warn-bg)",title:"살펴보세요",msg:"방이 쌀쌀하지 않은지 확인해 주세요.",
+      todo:["난방 켜기","옷과 양말 더 입기","약 드셨는지 확인하기"],
+      steps:[["약 복용 안내","목소리로 약 드실 시간을 알립니다"],["안부 전화","몸이 괜찮은지 여쭙니다"],["난방비 지원 확인","에너지바우처 대상인지 살핍니다"]]},
+  bad:{color:"var(--bad)",bg:"var(--bad-bg)",title:"도움이 필요해요",msg:"방이 춥고 몸이 힘들 수 있어요.",
+      todo:["생활지원사와 통화하기","이불 덮고 몸 녹이기","어지러우면 혼자 나가지 않기"],
+      steps:[["지원사에게 알림","생활지원사에게 바로 알립니다"],["증상 확인","어지럼과 두통을 다시 여쭙니다"],["연락망 가동","응답이 없으면 이웃, 119 순서로 연결합니다"]]},
+  emer:{color:"var(--bad)",bg:"var(--bad-bg)",title:"응급 상황",msg:"지금 바로 119에 전화하세요.",
+      todo:["119에 전화하기","문을 열어 두기","혼자 움직이지 않기"],
+      steps:[["119 연결","점수와 상관없이 가장 먼저 안내합니다"],["지원사에게 알림","증상과 주소를 함께 전합니다"],["곁에서 안내","도착할 때까지 말로 안내합니다"]]}
+};
+
+let S = {...SCEN[2], emer:false, scen:2};
+
+function tempPoints(t, alert){
+  const base = t >= 18 ? 0 : t >= 15 ? 30 : t >= 12 ? 60 : 90;
+  return Math.min(100, base + (alert ? 10 : 0));
+}
+function contactPoints(h){ return h <= 6 ? 0 : h <= 12 ? 40 : h <= 24 ? 80 : 100; }
+
+function judge(s){
+  const f = [
+    {name:"추위", who:"실내 온도·특보", w:35, p:tempPoints(s.temp, s.alert), c:"#3a65b5"},
+    {name:"몸 상태", who:"간호학", w:30, p:BODY[s.body][1], c:"#c4506b"},
+    {name:"난방 형편", who:"사회복지학", w:20, p:HEAT[s.heat][1], c:"#e8892b"},
+    {name:"연락 공백", who:"사회복지학", w:15, p:contactPoints(s.hours), c:"#6a58b0"}
+  ];
+  const score = Math.round(f.reduce((a,x) => a + x.p * x.w, 0) / 100);
+  let level = score >= 70 ? "bad" : score >= 40 ? "warn" : "ok";
+  if (level === "ok" && s.temp < 18) level = "warn";
+  if (s.emer) level = "emer";
+  return {f, score, level};
+}
+
+let spoken = "";
+function render(){
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const {f, score, level} = judge(S), L = LEVEL[level];
+  document.querySelector("main").style.setProperty("--tone", L.color);
+  document.querySelector("main").style.setProperty("--tone-bg", L.bg);
+
+  $("pTitle").textContent = L.title;
+  $("pMsg").textContent = L.msg;
+  $("pScore").textContent = "위험 점수 " + score + "점 · 실내 " + S.temp + "도";
+  $("todo").innerHTML = L.todo.map((t,i) => `<li><span>${i+1}</span>${t}</li>`).join("");
+  $("emerBox").hidden = !S.emer;
+  spoken = `어르신, ${L.title}. ${L.msg} 지금 할 일은, ${L.todo.join(", ")}, 입니다.`;
+
+  $("num").textContent = score;
+  $("pill").textContent = L.title;
+  const top = f.map(x => ({...x, v:x.p * x.w / 100})).sort((a,b) => b.v - a.v).slice(0,2);
+  $("why").textContent = S.emer
+    ? "응급 증상이 눌렸습니다. 점수와 상관없이 119 안내가 가장 먼저입니다."
+    : `실내 ${S.temp}도, ${BODY[S.body][0]}, 난방 ${HEAT[S.heat][0]}, 연락 ${S.hours}시간 전입니다. 점수에 가장 크게 영향을 준 것은 ${top[0].name}, ${top[1].name} 순서입니다.`;
+
+  $("stack").innerHTML = f.map(x => `<i style="width:${x.p*x.w/100}%;background:${x.c}"></i>`).join("");
+  $("factors").innerHTML = f.map(x => `
+    <div class="factor">
+      <div><span>${x.name} <em>${x.who}</em></span><span>${x.w}%</span></div>
+      <div class="track"><i style="width:${x.p}%;background:${x.c}"></i></div>
+      <small><span>위험도 ${x.p}점</span><span>총점에 +${+(x.p*x.w/100).toFixed(1)}</span></small>
+    </div>`).join("");
+  $("steps").innerHTML = L.steps.map(([a,b]) => `<li><b>${a}</b>${b}</li>`).join("");
+
+  for (const k of ["temp","body","heat","hours"]) $(k).value = S[k];
+  $("oTemp").textContent = S.temp + "도";
+  $("oBody").textContent = BODY[S.body][0];
+  $("oHeat").textContent = HEAT[S.heat][0];
+  $("oHours").textContent = S.hours === 0 ? "방금" : S.hours + "시간 전";
+  $("alert").setAttribute("aria-pressed", S.alert);
+  $("alert").textContent = S.alert ? "❄️ 한파특보 켜짐" : "한파특보 꺼짐";
+  $("emer").setAttribute("aria-pressed", S.emer);
+  document.querySelectorAll("#scen button").forEach(b => b.setAttribute("aria-pressed", S.scen === +b.dataset.s));
+}
+
+function change(patch){
+  S = {...S, scen:null, ...patch};
+  $("helpBox").hidden = true;
+  render();
+}
+
+for (const k of ["temp","body","heat","hours"]) $(k).addEventListener("input", e => change({[k]:+e.target.value}));
+$("scen").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b) change({...SCEN[b.dataset.s], emer:false, scen:+b.dataset.s});
+});
+$("alert").onclick = () => change({alert:!S.alert});
+$("emer").onclick = () => change({emer:!S.emer});
+$("sick").onclick = () => { change({emer:true}); $("emerBox").scrollIntoView({block:"nearest"}); };
+$("emerOff").onclick = () => change({emer:false});
+$("help").onclick = () => { $("helpBox").hidden = false; $("helpBox").scrollIntoView({block:"nearest"}); };
+$("speak").onclick = () => {
+  if (!window.speechSynthesis){ $("speak").textContent = "이 브라우저는 읽어주기를 지원하지 않아요"; return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(spoken);
+  u.lang = "ko-KR"; u.rate = .9;
+  speechSynthesis.speak(u);
+};
+for (const t of ["citizen","board"]) $("tab-" + t).onclick = () => {
+  document.querySelector("main").dataset.tab = t;
+  document.querySelector("main").scrollTop = 0;
+  for (const o of ["citizen","board"]) $("tab-" + o).setAttribute("aria-selected", o === t);
+};
+
+window.claude?.hot?.snapshot(() => S);
+const start = d => { if (d && d.temp !== undefined) S = d; render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
